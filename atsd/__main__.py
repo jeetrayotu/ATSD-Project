@@ -281,9 +281,15 @@ def removeSubclassName(name):
     Replace subclass names with the parent class.
     """
     for cls in classes_with_subclasses:
+
+        # If the subclass contains the parent class
+        # and does not start with it, find the first
+        # instance of the parent class name and remove
+        # everything before it.
         if cls in name and not name.startswith(cls):
             cls_index = name.find(cls)
             name = name[cls_index:]
+
     return name
 
 
@@ -406,6 +412,9 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
                 # Add the component type as well.
                 render_data[f"{name}_type"] = k2.type
 
+            # Sort the component template names so that components
+            # with other component names aren't mangled, such as `pin`
+            # and `pinMode`.
             componentTemplateName = dict(
                 sorted(
                     componentTemplateName.items(),
@@ -414,6 +423,9 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
                 )
             )
 
+            # If the object is in the list of metamodel behaviours,
+            # add its states and transitions to the data to be written
+            # to the mustache template.
             if object_id in model.metaModel.behaviours:
                 behaviours = model.metaModel.behaviours[object_id]
 
@@ -423,21 +435,43 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
                 for transition in behaviours.transitions:
                     transition_data = {}
                     for k3, v3 in msgspec.structs.asdict(transition).items():
+
+                        # If the transition item is a target, replace the target
+                        # id with the state being transitioned to.
                         d = states[v3].name if k3 == "target" else v3
+
+                        # Replace model variable names with template variable names
+                        # in triggers, guards, and effects.
                         if k3 in ("trigger", "guard", "effect"):
                             for k4, v4 in componentTemplateName.items():
                                 d = d.replace(k4, v4)
+
+                        # Capitalize the transition name and prefix with "Transition".
                         transition_data["Transition" + k3[0].upper() + k3[1:]] = d
+
                     transitions[transition.source].append(transition_data)
+
                 for state in behaviours.states:
+
+                    # Add the transitions associated with the current state to the list of state transitions
+                    # in the template data.
                     state_data = {"Transitions": transitions[state.id]}
+
                     for k3, v3 in msgspec.structs.asdict(state).items():
                         d = v3
+
+                        # Replace model variable names with template variable names
+                        # in entry and exit actions.
                         if k3 in ("entry", "exit"):
                             for k4, v4 in componentTemplateName.items():
                                 d = d.replace(k4, v4)
+
+                        # Capitalize the state name and prefix with "State".
                         state_data["State" + k3[0].upper() + k3[1:]] = d
+
                     render_data["States"].append(state_data)
+
+                    # If the initial state, prefix with "Initial" and add as-is to the template data.
                     if state.kind == "initial":
                         render_data |= {f"Initial{k}": v for k, v in state_data.items()}
 
