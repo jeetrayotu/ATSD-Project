@@ -423,7 +423,7 @@ struct Behaviour {
     void start() {
         {{#InitialStateName}}
         state = STATE_{{{InitialStateName}}};
-        enter(state);
+        fire("", 0, 0, 0, 0);
         {{/InitialStateName}}
     }
 
