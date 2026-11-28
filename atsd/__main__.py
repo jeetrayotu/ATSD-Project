@@ -97,6 +97,7 @@ class MetaModelRelation(msgspec.Struct):
     sourceMultiplicity: str
     targetMultiplicity: str
 
+
 # An enumeration for the mounting position of
 # the distance sensor.
 class MountPosition(enum.Enum):
@@ -104,6 +105,7 @@ class MountPosition(enum.Enum):
     rear = "rear"
     left = "left"
     right = "right"
+
 
 # An enumeration for the LED color.
 class Colour(enum.Enum):
@@ -114,11 +116,13 @@ class Colour(enum.Enum):
     off = "off"
     yellow = "yellow"
 
+
 # An enumeration for the line channel position.
 class ChannelPosition(enum.Enum):
     left = "left"
     center = "center"
     right = "right"
+
 
 # An enumeration for which side the motor is on.
 class Side(enum.Enum):
@@ -259,6 +263,19 @@ model_template = assets_dir / "template.iml.json"
 classes_with_subclasses = ("Controller",)
 
 
+def incrementObjectName(originalObjectName, objectClassID, instances, instance_name_id):
+    """
+    If more than one instance of a component exists,
+    add the current instance number to the component name.
+    """
+    count = 0
+    objectName = f"{originalObjectName}{count}"
+    while (objectName, objectClassID) in instances[instance_name_id]:
+        count += 1
+        objectName = f"{originalObjectName}{count}"
+    return objectName
+
+
 def removeSubclassName(name):
     for cls in classes_with_subclasses:
         if cls in name and not name.startswith(cls):
@@ -319,27 +336,19 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
                         default = "false"
             allAttributeValues[attr.id] = AttributeNameDefault(attr.name, default, t)
 
-    target_multiplicities = {relation.target:relation.targetMultiplicity for relation in model.metaModel.relations}
     instances = defaultdict(dict)
     for instance in model.instanceModels:
         instance_name_id = InstanceNameID(instance.name, instance.id)
 
-        for object in instance.objects:
-            # If more than one instance of a component exists,
-            # add the current instance number to the component name.
-            # TODO: Does not use multiplicities. This may conflict with
-            #       the naming scheme used in the mustache template.
-            count = 0
-            originalObjectName = allClassIDs[object.classId]
-            objectName = f"{originalObjectName}{count}"
-            while (objectName, object.classId) in instances[instance_name_id]:
-                count += 1
-                objectName = f"{originalObjectName}{count}"
+        for obj in instance.objects:
+            objectName = incrementObjectName(
+                allClassIDs[obj.classId], obj.classId, instances, instance_name_id
+            )
 
             # For every attribute of every component in an instance model object,
             # replace the attribute ID with the attribute name, and keep the value.
-            instances[instance_name_id][ObjectNameID(objectName, object.classId)] = {
-                allAttributeValues[k]: v for k, v in object.attributeValues.items()
+            instances[instance_name_id][ObjectNameID(objectName, obj.classId)] = {
+                allAttributeValues[k]: v for k, v in obj.attributeValues.items()
             }
 
     for (
@@ -351,16 +360,20 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
         robot_file.parent.mkdir(parents=True, exist_ok=True)
 
         render_data = {"InstanceModelName": instance_model_name, "States": []}
-        for k1, v1 in instance_model_info.items():
-            object_name = k1.name
-            object_id = k1.id
-
+        for (object_name, object_id), v1 in instance_model_info.items():
             # This enables or disables sections of the code related to
             # present or missing components.
             render_data[object_name] = True
             for cls in classes_with_subclasses:
                 if cls in object_name and not object_name.startswith(cls):
-                    render_data[cls] = True
+                    render_data[
+                        incrementObjectName(
+                            cls,
+                            object_id,
+                            instances,
+                            (instance_model_name, instance_model_id),
+                        )
+                    ] = True
 
             # Combine the name of the component with a capitalized
             # version of the attribute name, and set its value
@@ -406,8 +419,6 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
                         transition_data["Transition" + k3[0].upper() + k3[1:]] = d
                     transitions[transition.source].append(transition_data)
                 for state in behaviours.states:
-                    if state.kind == "initial":
-                        render_data["InitialStateName"] = state.name
                     state_data = {"Transitions": transitions[state.id]}
                     for k3, v3 in msgspec.structs.asdict(state).items():
                         d = v3
@@ -416,8 +427,8 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
                                 d = d.replace(k4, v4)
                         state_data["State" + k3[0].upper() + k3[1:]] = d
                     render_data["States"].append(state_data)
-
-        pprint(render_data)
+                    if state.kind == "initial":
+                        render_data |= {f"Initial{k}":v for k, v in state_data.items()}
 
         with (
             tempfile.NamedTemporaryFile("w+") as tf,

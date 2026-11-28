@@ -15,17 +15,17 @@ const {{{Robot0Name_type}}} ROBOT_NAME = {{{Robot0Name}}};
 
 {{#Controller0}}
 // Controller configuration
-const {{{Controller0CruiseSpeed_type}}} CONTROLLER_CRUISE_SPEED = {{{Controller0CruiseSpeed}}};
-const {{{Controller0TurnSpeed_type}}} CONTROLLER_TURN_SPEED = {{{Controller0TurnSpeed}}};
-const {{{Controller0DefaultTurnAngle_type}}} CONTROLLER_DEFAULT_TURN_ANGLE = {{{Controller0DefaultTurnAngle}}};
+const {{{Controller0CruiseSpeed_type}}} CONTROLLER_0_CRUISE_SPEED = {{{Controller0CruiseSpeed}}};
+const {{{Controller0TurnSpeed_type}}} CONTROLLER_0_TURN_SPEED = {{{Controller0TurnSpeed}}};
+const {{{Controller0DefaultTurnAngle_type}}} CONTROLLER_0_DEFAULT_TURN_ANGLE = {{{Controller0DefaultTurnAngle}}};
 {{#Controller0StopDistanceCm}}
-const {{{Controller0StopDistanceCm_type}}} CONTROLLER_STOP_DISTANCE_CM = {{Controller0StopDistanceCm}};
+const {{{Controller0StopDistanceCm_type}}} CONTROLLER_0_STOP_DISTANCE_CM = {{Controller0StopDistanceCm}};
 {{/Controller0StopDistanceCm}}
 {{#Controller0LineThreshold}}
-const {{{Controller0LineThreshold_type}}} CONTROLLER_LINE_THRESHOLD = {{Controller0LineThreshold}};
+const {{{Controller0LineThreshold_type}}} CONTROLLER_0_LINE_THRESHOLD = {{Controller0LineThreshold}};
 {{/Controller0LineThreshold}}
 {{#Controller0WarningDistanceCm}}
-const {{{Controller0WarningDistanceCm_type}}} CONTROLLER_WARNING_DISTANCE_CM = {{Controller0WarningDistanceCm}};
+const {{{Controller0WarningDistanceCm_type}}} CONTROLLER_0_WARNING_DISTANCE_CM = {{Controller0WarningDistanceCm}};
 {{/Controller0WarningDistanceCm}}
 {{/Controller0}}
 
@@ -108,7 +108,8 @@ const {{{Motor1DirectionPin_type}}} MOTOR_1_DIRECTION_PIN = {{{Motor1DirectionPi
 
 {{#MotorDriver0}}
 // Motor driver
-const {{{MotorDriver0DefaultSpeed_type}}} MOTOR_DRIVER_DEFAULT_SPEED = {{{MotorDriver0DefaultSpeed}}};
+const {{{MotorDriver0DefaultSpeed_type}}} MOTOR_DRIVER_0_DEFAULT_SPEED = {{{MotorDriver0DefaultSpeed}}};
+const {{{MotorDriver0StandbyPin_type}}} MOTOR_DRIVER_0_STANDBY_PIN = {{{MotorDriver0StandbyPin}}};
 {{/MotorDriver0}}
 
 {{#DistanceSensor0}}
@@ -485,11 +486,9 @@ void setup() {
     {{/Motor1}}
 
     {{#MotorDriver0}}
-    {{#MotorDriver0StandbyPin}}
     // Take the motor driver out of standby; the TB6612 drives nothing while STBY is low.
-    pinMode(MOTOR_DRIVER_STANDBY_PIN, OUTPUT);
-    digitalWrite(MOTOR_DRIVER_STANDBY_PIN, HIGH);
-    {{/MotorDriver0StandbyPin}}
+    pinMode(MOTOR_DRIVER_0_STANDBY_PIN, OUTPUT);
+    digitalWrite(MOTOR_DRIVER_0_STANDBY_PIN, HIGH);
     {{/MotorDriver0}}
 
     {{#StatusLED0}}
