@@ -277,6 +277,9 @@ def incrementObjectName(originalObjectName, objectClassID, instances, instance_n
 
 
 def removeSubclassName(name):
+    """
+    Replace subclass names with the parent class.
+    """
     for cls in classes_with_subclasses:
         if cls in name and not name.startswith(cls):
             cls_index = name.find(cls)
@@ -314,8 +317,8 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
         for attr in cls.attributes:
             # Ensure that the attribute ID doesn't already exist
             # in the dictionary of attribute IDs. If not, get or
-            # set its default values before adding it using its
-            # name, ID, and default.
+            # set its default values, set its types, then add it
+            # using its name, ID, type, and default.
             assert attr.id not in allAttributeValues
             default: str = attr.defaultValue
             t: str = attr.type.lower()
@@ -341,6 +344,7 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
         instance_name_id = InstanceNameID(instance.name, instance.id)
 
         for obj in instance.objects:
+            # Get the numbered object name.
             objectName = incrementObjectName(
                 allClassIDs[obj.classId], obj.classId, instances, instance_name_id
             )
@@ -375,26 +379,33 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
                         )
                     ] = True
 
-            # Combine the name of the component with a capitalized
-            # version of the attribute name, and set its value
-            # to the attribute value.
-
+            # Compile the regex pattern in advance.
             # Adapted From:
             # Answer: https://stackoverflow.com/a/1176023
             pattern = re.compile(
                 r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Za-z])(?=\d)|(?<=\d)(?=[A-Za-z])"
             )
 
+            # Create a dictionary of component names and their variable counterparts in the Arduino C++ code.
             componentTemplateName = {}
             for k2, v2 in v1.items():
                 componentTemplateName[k2.name] = removeSubclassName(
                     f"{pattern.sub('_', object_name)}_{pattern.sub('_', k2.name)}"
                 ).upper()
+
+                # Combine the name of the component with a capitalized
+                # version of the attribute name, and set its value
+                # to the attribute value.
                 name = removeSubclassName(
                     object_name + k2.name[0].upper() + k2.name[1:]
                 )
+
+                # Wrap strings / character arrays in quotes.
                 render_data[name] = f'"{v2}"' if k2.type == "char*" else v2
+
+                # Add the component type as well.
                 render_data[f"{name}_type"] = k2.type
+
             componentTemplateName = dict(
                 sorted(
                     componentTemplateName.items(),
@@ -428,17 +439,21 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
                         state_data["State" + k3[0].upper() + k3[1:]] = d
                     render_data["States"].append(state_data)
                     if state.kind == "initial":
-                        render_data |= {f"Initial{k}":v for k, v in state_data.items()}
+                        render_data |= {f"Initial{k}": v for k, v in state_data.items()}
 
+        # Open a temporary file and the Arduino C++ in write mode
+        # and the mustache template in read mode,
         with (
             tempfile.NamedTemporaryFile("w+") as tf,
-            mustache_template.open() as f,
             robot_file.open("w+") as rf,
+            mustache_template.open() as f,
         ):
+            # Write the template data to the template.
             render_text = render(f, render_data)
+
             system = platform.system()
             if system in ("Windows", "Linux"):
-                # Write the rendered template file to a temporary file.
+                # Write the rendered template file to the temporary file.
                 tf.write(render_text)
                 tf.flush()
 
