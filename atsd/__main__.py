@@ -89,8 +89,13 @@ class MetaModelClass(msgspec.Struct):
 # A `msgspec` structure for a metamodel relation,
 # storing a name and the kind of relationship.
 class MetaModelRelation(msgspec.Struct):
-    name: str
+    id: str
     kind: str
+    source: str
+    target: str
+    name: str
+    sourceMultiplicity: str
+    targetMultiplicity: str
 
 # An enumeration for the mounting position of
 # the distance sensor.
@@ -200,6 +205,7 @@ class MetaModel(msgspec.Struct):
 # storing a class ID, a name, and a dictionary
 # of string attribute values.
 class InstanceModelObject(msgspec.Struct):
+    id: str
     classId: str
     name: str
     attributeValues: dict[str, str]
@@ -313,15 +319,10 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
                         default = "false"
             allAttributeValues[attr.id] = AttributeNameDefault(attr.name, default, t)
 
+    target_multiplicities = {relation.target:relation.targetMultiplicity for relation in model.metaModel.relations}
     instances = defaultdict(dict)
     for instance in model.instanceModels:
         instance_name_id = InstanceNameID(instance.name, instance.id)
-        # Create a dictionary with a default value of 0
-        # for all missing keys and add 1 for every
-        # occurence of a particular component.
-        counts = defaultdict(int)
-        for object in instance.objects:
-            counts[allClassIDs[object.classId]] += 1
 
         for object in instance.objects:
             # If more than one instance of a component exists,
@@ -329,12 +330,11 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
             # TODO: Does not use multiplicities. This may conflict with
             #       the naming scheme used in the mustache template.
             count = 0
-            originalObjectName = objectName = allClassIDs[object.classId]
-            if counts[allClassIDs[object.classId]] > 1:
+            originalObjectName = allClassIDs[object.classId]
+            objectName = f"{originalObjectName}{count}"
+            while (objectName, object.classId) in instances[instance_name_id]:
+                count += 1
                 objectName = f"{originalObjectName}{count}"
-                while (objectName, object.classId) in instances[instance_name_id]:
-                    count += 1
-                    objectName = f"{originalObjectName}{count}"
 
             # For every attribute of every component in an instance model object,
             # replace the attribute ID with the attribute name, and keep the value.
@@ -416,6 +416,8 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
                                 d = d.replace(k4, v4)
                         state_data["State" + k3[0].upper() + k3[1:]] = d
                     render_data["States"].append(state_data)
+
+        pprint(render_data)
 
         with (
             tempfile.NamedTemporaryFile("w+") as tf,
