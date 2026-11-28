@@ -18,7 +18,14 @@ from subprocess import call
 # can be accessed using indices or attribute names.
 AttributeNameDefault = namedtuple("AttributeNameDefaultType", "name,default,type")
 
+# A named tuple of a model instance name and id.
+# The `name` and `id` values for the instances of this tuple
+# can be accessed using indices or attribute names.
 InstanceNameID = namedtuple("InstanceNameID", "name,id")
+
+# A named tuple of a object name and id.
+# The `name` and `id` values for the instances of this tuple
+# can be accessed using indices or attribute names.
 ObjectNameID = namedtuple("ObjectNameID", "name,id")
 
 
@@ -85,14 +92,15 @@ class MetaModelRelation(msgspec.Struct):
     name: str
     kind: str
 
-
+# An enumeration for the mounting position of
+# the distance sensor.
 class MountPosition(enum.Enum):
     front = "front"
     rear = "rear"
     left = "left"
     right = "right"
 
-
+# An enumeration for the LED color.
 class Colour(enum.Enum):
     red = "red"
     green = "green"
@@ -101,13 +109,13 @@ class Colour(enum.Enum):
     off = "off"
     yellow = "yellow"
 
-
+# An enumeration for the line channel position.
 class ChannelPosition(enum.Enum):
     left = "left"
     center = "center"
     right = "right"
 
-
+# An enumeration for which side the motor is on.
 class Side(enum.Enum):
     left = "left"
     right = "right"
@@ -288,8 +296,11 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
             assert attr.id not in allAttributeValues
             default: str = attr.defaultValue
             t: str = attr.type.lower()
-            if attr.type in ("STRING", "ENUM"):
-                t = "char*"
+            match attr.type:
+                case "STRING" | "ENUM":
+                    t = "char*"
+                case "BOOLEAN":
+                    t = "bool"
             if not default:
                 match attr.type:
                     case "INT":
@@ -298,6 +309,8 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
                         default = "0.0"
                     case "STRING":
                         default = ""
+                    case "BOOLEAN":
+                        default = "false"
             allAttributeValues[attr.id] = AttributeNameDefault(attr.name, default, t)
 
     instances = defaultdict(dict)
@@ -393,15 +406,16 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
                         transition_data["Transition" + k3[0].upper() + k3[1:]] = d
                     transitions[transition.source].append(transition_data)
                 for state in behaviours.states:
-                    if state.name:
-                        state_data = {"Transitions": transitions[state.id]}
-                        for k3, v3 in msgspec.structs.asdict(state).items():
-                            d = v3
-                            if k3 in ("entry", "exit"):
-                                for k4, v4 in componentTemplateName.items():
-                                    d = d.replace(k4, v4)
-                            state_data["State" + k3[0].upper() + k3[1:]] = d
-                        render_data["States"].append(state_data)
+                    if state.kind == "initial":
+                        render_data["InitialStateName"] = state.name
+                    state_data = {"Transitions": transitions[state.id]}
+                    for k3, v3 in msgspec.structs.asdict(state).items():
+                        d = v3
+                        if k3 in ("entry", "exit"):
+                            for k4, v4 in componentTemplateName.items():
+                                d = d.replace(k4, v4)
+                        state_data["State" + k3[0].upper() + k3[1:]] = d
+                    render_data["States"].append(state_data)
 
         with (
             tempfile.NamedTemporaryFile("w+") as tf,
