@@ -281,7 +281,6 @@ def removeSubclassName(name):
     Replace subclass names with the parent class.
     """
     for cls in classes_with_subclasses:
-
         # If the subclass contains the parent class
         # and does not start with it, find the first
         # instance of the parent class name and remove
@@ -435,7 +434,6 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
                 for transition in behaviours.transitions:
                     transition_data = {}
                     for k3, v3 in msgspec.structs.asdict(transition).items():
-
                         # If the transition item is a target, replace the target
                         # id with the state being transitioned to.
                         d = states[v3].name if k3 == "target" else v3
@@ -452,7 +450,6 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
                     transitions[transition.source].append(transition_data)
 
                 for state in behaviours.states:
-
                     # Add the transitions associated with the current state to the list of state transitions
                     # in the template data.
                     state_data = {"Transitions": transitions[state.id]}
