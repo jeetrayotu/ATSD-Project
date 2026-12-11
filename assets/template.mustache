@@ -370,7 +370,7 @@ struct TimerPort {
         active = true;
     }
 
-    void cancel() {
+    void cancelTimer() {
         active = false;
     }
 
@@ -435,7 +435,6 @@ struct Behaviour {
             {{#Transitions}}
             if (strcmp(trigger, "{{{TransitionTrigger}}}") == 0 &&
                 ({{#TransitionGuard}}{{{TransitionGuard}}}{{/TransitionGuard}}{{^TransitionGuard}}true{{/TransitionGuard}})) {
-                timer.cancel();
                 leave(state);
                 {{{TransitionEffect}}}
                 state = STATE_{{{TransitionTarget}}};
@@ -558,9 +557,4 @@ void loop() {
     {{#StatusLED0}}
     status_led_0_update();
     {{/StatusLED0}}
-
-    if (behaviour.timer.expired()) {
-        behaviour.timer.cancel();
-        behaviour.fire("timer.timeout", 0, 0, 0, 0);
-    }
 }

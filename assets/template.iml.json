@@ -1356,7 +1356,7 @@
             "target": "6YgbCx0x",
             "trigger": "timer.timeout",
             "guard": "",
-            "effect": "",
+            "effect": "timer.cancelTimer();\nlog.log(\"time up\");",
             "sourceHandle": "right",
             "targetHandle": "left",
             "labelT": 0.45
@@ -1443,7 +1443,7 @@
             "target": "K7wP94pJ",
             "trigger": "timer.timeout",
             "guard": "",
-            "effect": "",
+            "effect": "timer.cancelTimer();\nlog.log(\"time up\");",
             "sourceHandle": "right",
             "targetHandle": "right"
           },
@@ -1453,7 +1453,7 @@
             "target": "NxSwH7-1",
             "trigger": "timer.timeout",
             "guard": "",
-            "effect": "log.log(\"time up\");",
+            "effect": "timer.cancelTimer();\nlog.log(\"time up\");",
             "sourceHandle": "bottom",
             "targetHandle": "bottom",
             "labelT": 0.6166666666666667
@@ -1539,7 +1539,7 @@
             "target": "pM1OcRzh",
             "trigger": "timer.timeout",
             "guard": "",
-            "effect": "",
+            "effect": "timer.cancelTimer();\nlog.log(\"time up\");",
             "sourceHandle": "right",
             "targetHandle": "right",
             "labelT": 0.35
