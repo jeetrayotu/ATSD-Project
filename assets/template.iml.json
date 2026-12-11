@@ -1242,7 +1242,7 @@
             "kind": "simple",
             "name": "Avoiding",
             "entry": "led.red();\nmotors.turnLeft((int) turnSpeed);\ntimer.informIn((int) (defaultTurnAngle * 10));\nlog.log(\"Avoiding\");",
-            "exit": ""
+            "exit": "timer.cancelTimer();"
           }
         ],
         "transitions": [
@@ -1356,7 +1356,7 @@
             "target": "6YgbCx0x",
             "trigger": "timer.timeout",
             "guard": "",
-            "effect": "timer.cancelTimer();\nlog.log(\"time up\");",
+            "effect": "log.log(\"time up\");",
             "sourceHandle": "right",
             "targetHandle": "left",
             "labelT": 0.45
@@ -1384,14 +1384,14 @@
             "kind": "simple",
             "name": "Driving",
             "entry": "motors.forward((int) cruiseSpeed);\nled.green();\ntimer.informIn(5000);",
-            "exit": ""
+            "exit": "timer.cancelTimer();"
           },
           {
             "id": "mBDal6Q0",
             "kind": "simple",
             "name": "Turning",
             "entry": "motors.turnRight((int) turnSpeed);\nled.yellow();\nlog.log(\"turning right\");\ntimer.informIn((int) (defaultTurnAngle * 8));",
-            "exit": ""
+            "exit": "timer.cancelTimer();"
           }
         ],
         "transitions": [
@@ -1443,7 +1443,7 @@
             "target": "K7wP94pJ",
             "trigger": "timer.timeout",
             "guard": "",
-            "effect": "timer.cancelTimer();\nlog.log(\"time up\");",
+            "effect": "log.log(\"time up\");",
             "sourceHandle": "right",
             "targetHandle": "right"
           },
@@ -1453,7 +1453,7 @@
             "target": "NxSwH7-1",
             "trigger": "timer.timeout",
             "guard": "",
-            "effect": "timer.cancelTimer();\nlog.log(\"time up\");",
+            "effect": "log.log(\"time up\");",
             "sourceHandle": "bottom",
             "targetHandle": "bottom",
             "labelT": 0.6166666666666667
@@ -1488,7 +1488,7 @@
             "kind": "simple",
             "name": "Turning",
             "entry": "motors.turnLeft((int) turnSpeed);\nled.yellow();\nlog.log(\"black floor, turning left\");\ntimer.informIn((int) (defaultTurnAngle * 8));",
-            "exit": ""
+            "exit": "timer.cancelTimer();"
           }
         ],
         "transitions": [
@@ -1539,7 +1539,7 @@
             "target": "pM1OcRzh",
             "trigger": "timer.timeout",
             "guard": "",
-            "effect": "timer.cancelTimer();\nlog.log(\"time up\");",
+            "effect": "log.log(\"time up\");",
             "sourceHandle": "right",
             "targetHandle": "right",
             "labelT": 0.35

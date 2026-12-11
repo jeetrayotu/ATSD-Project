@@ -373,10 +373,6 @@ struct TimerPort {
     void cancelTimer() {
         active = false;
     }
-
-    bool expired() {
-        return active && (long) (millis() - deadline) >= 0;
-    }
 };
 
 enum State {
