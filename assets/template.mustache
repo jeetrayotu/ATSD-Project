@@ -373,6 +373,10 @@ struct TimerPort {
     void cancelTimer() {
         active = false;
     }
+
+    bool expired() {
+        return active && (long) (millis() - deadline) >= 0;
+    }
 };
 
 enum State {
@@ -553,4 +557,9 @@ void loop() {
     {{#StatusLED0}}
     status_led_0_update();
     {{/StatusLED0}}
+
+    if (behaviour.timer.expired()) {
+        behaviour.timer.cancel();
+        behaviour.fire("timer.timeout", 0, 0, 0, 0);
+    }
 }
