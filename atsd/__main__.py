@@ -9,66 +9,58 @@ from chevron import render
 from collections import defaultdict
 from collections import namedtuple
 from pathlib import Path
-from rich import print
-from rich.pretty import pprint
 from subprocess import call
 
-# A named tuple of an attribute name and default value.
-# The `name` and `default` values for instances of this tuple
-# can be accessed using indices or attribute names.
-AttributeNameDefault = namedtuple("AttributeNameDefaultType", "name,default,type")
-
-# A named tuple of a model instance name and id.
-# The `name` and `id` values for the instances of this tuple
-# can be accessed using indices or attribute names.
+AttributeNameDefault = namedtuple("AttributeNameDefaultType", "name,default,type,optional")
 InstanceNameID = namedtuple("InstanceNameID", "name,id")
-
-# A named tuple of a object name and id.
-# The `name` and `id` values for the instances of this tuple
-# can be accessed using indices or attribute names.
 ObjectNameID = namedtuple("ObjectNameID", "name,id")
+
+CAMEL_PATTERN = re.compile(
+    r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Za-z])(?=\d)|(?<=\d)(?=[A-Za-z])"
+)
+
+CPP_TYPE_MAP = {
+    "INT": "int",
+    "DOUBLE": "double",
+    "FLOAT": "float",
+    "STRING": "const char*",
+    "ENUM": "const char*",
+    "BOOLEAN": "bool",
+}
+
+
+def to_snake_upper(text: str) -> str:
+    return CAMEL_PATTERN.sub("_", text).upper()
+
+
+def to_snake_lower(text: str) -> str:
+    return CAMEL_PATTERN.sub("_", text).lower()
+
+
+def map_cpp_type(iml_type: str) -> str:
+    return CPP_TYPE_MAP.get(iml_type.upper(), iml_type.lower())
 
 
 def resolve_path(path):
-    """
-    Expands user directories in Pathlib Path objects and resolves them
-    to their absolute path.
-    """
-
-    # Convert `path` into a Pathlib Path object if
-    # it isn't one already.
     path = path if isinstance(path, Path) else Path(path)
-
-    # Expand user directories and resolve to absolute path.
     return path.expanduser().resolve() if path else path
 
 
 def Pathback(ctx, param, value):
-    """
-    Takes a context object, a parameter name, and a parameter value
-    and returns a fully-resolved filesystem path. Loops over tuples
-    and converts its items as well.
-    """
-
-    # If the parameter value is a tuple, resolve its items.
     if isinstance(value, tuple):
         return [resolve_path(item) for item in value]
-
-    # Return a resolved filesystem path.
     return resolve_path(value)
 
 
-# A `msgspec` structure for a metamodel class attribute,
-# storing an id, a name, a type, and a default value.
 class MetaModelClassAttribute(msgspec.Struct):
     id: str
     name: str
     type: str
-    defaultValue: str
+    defaultValue: str = ""
+    lowerBound: int = 1
+    upperBound: int = 1
 
 
-# A `msgspec` structure for a metamodel class port,
-# storing an id, a name, a protocol id, and a conjugation status.
 class MetaModelClassPort(msgspec.Struct):
     id: str
     name: str
@@ -76,69 +68,30 @@ class MetaModelClassPort(msgspec.Struct):
     conjugated: bool
 
 
-# A `msgspec` structure for a metamodel class,
-# storing an id, a name, a list of metamodel class attributes,
-# and a list of metamodel class ports.
 class MetaModelClass(msgspec.Struct):
     id: str
     name: str
     attributes: list[MetaModelClassAttribute]
     ports: list[MetaModelClassPort] = []
+    isAbstract: bool = False
 
 
-# A `msgspec` structure for a metamodel relation,
-# storing a name and the kind of relationship.
 class MetaModelRelation(msgspec.Struct):
     id: str
     kind: str
     source: str
     target: str
-    name: str
-    sourceMultiplicity: str
-    targetMultiplicity: str
+    name: str = ""
+    sourceMultiplicity: str = ""
+    targetMultiplicity: str = ""
 
 
-# An enumeration for the mounting position of
-# the distance sensor.
-class MountPosition(enum.Enum):
-    front = "front"
-    rear = "rear"
-    left = "left"
-    right = "right"
-
-
-# An enumeration for the LED color.
-class Colour(enum.Enum):
-    red = "red"
-    green = "green"
-    blue = "blue"
-    white = "white"
-    off = "off"
-    yellow = "yellow"
-
-
-# An enumeration for the line channel position.
-class ChannelPosition(enum.Enum):
-    left = "left"
-    center = "center"
-    right = "right"
-
-
-# An enumeration for which side the motor is on.
-class Side(enum.Enum):
-    left = "left"
-    right = "right"
-
-
-# A `msgspec` structure for a metamodel enumeration,
-# storing a name.
 class MetaModelEnumeration(msgspec.Struct):
     name: str
+    id: str = ""
+    literals: list[str] = []
 
 
-# A `msgspec` structure for a metamodel behaviour state,
-# storing an id, the kind of behaviour, a name,
-# an entry command, and an exit command.
 class MetaModelBehaviourState(msgspec.Struct):
     id: str
     kind: str
@@ -147,8 +100,6 @@ class MetaModelBehaviourState(msgspec.Struct):
     exit: str
 
 
-# A `msgspec` structure for a metamodel behaviour transition,
-# storing an id, a source, a target, a trigger, a guard, and an effect.
 class MetaModelBehaviourTransition(msgspec.Struct):
     id: str
     source: str
@@ -158,24 +109,17 @@ class MetaModelBehaviourTransition(msgspec.Struct):
     effect: str
 
 
-# A `msgspec` structure for a metamodel behaviour,
-# storing a list of metamodel behaviour states and
-# a list of metamodel behaviour transitions.
 class MetaModelBehaviour(msgspec.Struct):
     states: list[MetaModelBehaviourState]
     transitions: list[MetaModelBehaviourTransition]
 
 
-# A `msgspec` structure for a metamodel protocol signal parameter,
-# storing an id, a name, and a type.
 class MetaModelProtocolSignalParameter(msgspec.Struct):
     id: str
     name: str
     type: str
 
 
-# A `msgspec` structure for a metamodel protocol signal,
-# storing an id, a name, a direction, and a list of metamodel protocol signal parameters.
 class MetaModelProtocolSignal(msgspec.Struct):
     id: str
     name: str
@@ -183,20 +127,12 @@ class MetaModelProtocolSignal(msgspec.Struct):
     parameters: list[MetaModelProtocolSignalParameter] = []
 
 
-# A `msgspec` structure for a metamodel protocol,
-# storing an id, a name, and a list of metamodel protocol signals.
 class MetaModelProtocol(msgspec.Struct):
     id: str
     name: str
     signals: list[MetaModelProtocolSignal]
 
 
-# A `msgspec` structure for a metamodel,
-# storing a list of metamodel classes,
-# a list of metamodel relations,
-# a list of metamodel enumerations,
-# a list of dictionaries of strings and metamodel behaviours,
-# and a list of metamodel protocols.
 class MetaModel(msgspec.Struct):
     classes: list[MetaModelClass]
     relations: list[MetaModelRelation]
@@ -205,9 +141,6 @@ class MetaModel(msgspec.Struct):
     protocols: list[MetaModelProtocol]
 
 
-# A `msgspec` structure for an instance model object,
-# storing a class ID, a name, and a dictionary
-# of string attribute values.
 class InstanceModelObject(msgspec.Struct):
     id: str
     classId: str
@@ -215,280 +148,658 @@ class InstanceModelObject(msgspec.Struct):
     attributeValues: dict[str, str]
 
 
-# A `msgspec` structure for an instance model,
-# storing a name and a list of instance model objects.
+# Item 2: Add InstanceModelConnector and connectors on InstanceModel
+class InstanceModelConnector(msgspec.Struct):
+    id: str
+    sourceObjectId: str
+    sourcePortId: str
+    targetObjectId: str
+    targetPortId: str
+
+
 class InstanceModel(msgspec.Struct):
     id: str
     name: str
     objects: list[InstanceModelObject]
+    connectors: list[InstanceModelConnector] = []
 
 
-# A `msgspec` structure for a model, storing a metamodel
-# and a list of instance models.
 class Model(msgspec.Struct):
     metaModel: MetaModel
     instanceModels: list[InstanceModel]
 
 
-# The python file currently running as a Pathlib Path object.
 current_file = Path(__file__)
-
-# The directory of the python file currently running
-# as a Pathlib Path object.
 current_dir = current_file.parent
-
-# The immediate parent directory of the directory
-# of the python file currently running
-# as a Pathlib Path object.
 parent_dir = current_dir.parent
-
-# The assets directory as a Pathlib Path object.
 assets_dir = parent_dir / "assets"
-
-# The vendor directory as a Pathlib Path object.
 vendor_dir = parent_dir / "vendor"
-
-# The directory to store generated Arduino C++ files
-# as a Pathlib Path object.
-# This directory is made if it doesn't exist yet.
 generated_dir = parent_dir / "generated"
 generated_dir.mkdir(parents=True, exist_ok=True)
 
-# The directory of the mustache and IML model templates
-# as a Pathlib Path object.
 mustache_template = assets_dir / "template.mustache"
 model_template = assets_dir / "template.iml.json"
 
-# The list of classes with subclasses
-classes_with_subclasses = ("Controller",)
+
+# Item 5: Built-in sys-timing and sys-log protocols
+BUILTIN_PROTOCOLS: dict[str, MetaModelProtocol] = {
+    "sys-timing": MetaModelProtocol(
+        id="sys-timing",
+        name="SysTimingProtocol",
+        signals=[
+            MetaModelProtocolSignal(
+                id="sys-timing-informIn",
+                name="informIn",
+                direction="in",
+                parameters=[
+                    MetaModelProtocolSignalParameter(
+                        id="sys-timing-informIn-ms", name="ms", type="INT"
+                    )
+                ],
+            ),
+            MetaModelProtocolSignal(
+                id="sys-timing-cancelTimer",
+                name="cancelTimer",
+                direction="in",
+                parameters=[],
+            ),
+            MetaModelProtocolSignal(
+                id="sys-timing-timeout",
+                name="timeout",
+                direction="out",
+                parameters=[],
+            ),
+        ],
+    ),
+    "sys-log": MetaModelProtocol(
+        id="sys-log",
+        name="SysLogProtocol",
+        signals=[
+            MetaModelProtocolSignal(
+                id="sys-log-log",
+                name="log",
+                direction="in",
+                parameters=[
+                    MetaModelProtocolSignalParameter(
+                        id="sys-log-log-msg", name="message", type="STRING"
+                    )
+                ],
+            ),
+        ],
+    ),
+}
 
 
-def incrementObjectName(originalObjectName, objectClassID, instances, instance_name_id):
-    """
-    If more than one instance of a component exists,
-    add the current instance number to the component name.
-    """
-    count = 0
-    objectName = f"{originalObjectName}{count}"
-    while (objectName, objectClassID) in instances[instance_name_id]:
-        count += 1
-        objectName = f"{originalObjectName}{count}"
-    return objectName
+def get_ancestors(class_id: str, parent_map: dict[str, list[str]]) -> set[str]:
+    """Return all ancestor class IDs (including class_id itself) via INHERITANCE relations."""
+    visited: set[str] = set()
+    stack = [class_id]
+    while stack:
+        curr = stack.pop()
+        if curr not in visited:
+            visited.add(curr)
+            stack.extend(parent_map.get(curr, []))
+    return visited
 
 
-def removeSubclassName(name):
-    """
-    Replace subclass names with the parent class.
-    """
-    for cls in classes_with_subclasses:
-        # If the subclass contains the parent class
-        # and does not start with it, find the first
-        # instance of the parent class name and remove
-        # everything before it.
-        if cls in name and not name.startswith(cls):
-            cls_index = name.find(cls)
-            name = name[cls_index:]
+def collect_inherited_attributes(
+    class_id: str,
+    class_map: dict[str, MetaModelClass],
+    parent_map: dict[str, list[str]],
+) -> list[MetaModelClassAttribute]:
+    """Collect attributes from base classes down to the concrete subclass."""
+    ordered_classes: list[str] = []
 
-    return name
+    def dfs(cid: str):
+        for pid in parent_map.get(cid, []):
+            if pid not in ordered_classes:
+                dfs(pid)
+        if cid not in ordered_classes:
+            ordered_classes.append(cid)
+
+    dfs(class_id)
+    attrs: list[MetaModelClassAttribute] = []
+    for cid in ordered_classes:
+        attrs.extend(class_map[cid].attributes)
+    return attrs
+
+
+def collect_inherited_ports(
+    class_id: str,
+    class_map: dict[str, MetaModelClass],
+    parent_map: dict[str, list[str]],
+) -> list[MetaModelClassPort]:
+    """Collect ports from base classes and concrete subclass (subclass overrides same port name)."""
+    ordered_classes: list[str] = []
+
+    def dfs(cid: str):
+        for pid in parent_map.get(cid, []):
+            if pid not in ordered_classes:
+                dfs(pid)
+        if cid not in ordered_classes:
+            ordered_classes.append(cid)
+
+    dfs(class_id)
+    ports_by_name: dict[str, MetaModelClassPort] = {}
+    for cid in ordered_classes:
+        for port in class_map[cid].ports:
+            ports_by_name[port.name] = port
+    return list(ports_by_name.values())
 
 
 @click.group()
 def main():
-    """
-    The entrypoint of the `atsd` application.
-    """
+    """The entrypoint of the `atsd` application."""
 
 
 @main.command()
 @click.argument("model", default=resolve_path(model_template), callback=Pathback)
 def generate(model: Path):  # pyright: ignore [reportRedeclaration]
-    """
-    The subcommand to generate the Arduino C++ files.
-    Takes an optional path to a IML model file and resolves it into a Pathlib Path.
-    """
-
-    # Reads the IML model file into a `msgspec` Model structure.
     model: Model = msgspec.json.decode(model.read_bytes(), type=Model)
 
-    allAttributeValues = {}
-    allClassIDs = {}
+    # Index metamodel classes, attributes, protocols, enums, and relations (Items 3, 4, 5, 10)
+    class_map: dict[str, MetaModelClass] = {}
+    class_id_by_name: dict[str, str] = {}
+    all_attribute_defs: dict[str, AttributeNameDefault] = {}
+
     for cls in model.metaModel.classes:
-        # Ensure that the class ID doesn't already exist
-        # in the dictionary of class IDs. If not,
-        # add its name and ID.
-        assert cls.id not in allClassIDs
-        allClassIDs[cls.id] = cls.name
+        assert cls.id not in class_map
+        class_map[cls.id] = cls
+        class_id_by_name[cls.name] = cls.id
 
         for attr in cls.attributes:
-            # Ensure that the attribute ID doesn't already exist
-            # in the dictionary of attribute IDs. If not, get or
-            # set its default values, set its types, then add it
-            # using its name, ID, type, and default.
-            assert attr.id not in allAttributeValues
+            assert attr.id not in all_attribute_defs
             default: str = attr.defaultValue
-            t: str = attr.type.lower()
-            match attr.type:
-                case "STRING" | "ENUM":
-                    t = "char*"
-                case "BOOLEAN":
-                    t = "bool"
+            cpp_type: str = map_cpp_type(attr.type)
             if not default:
-                match attr.type:
+                match attr.type.upper():
                     case "INT":
                         default = "0"
-                    case "DOUBLE":
+                    case "DOUBLE" | "FLOAT":
                         default = "0.0"
-                    case "STRING":
+                    case "STRING" | "ENUM":
                         default = ""
                     case "BOOLEAN":
                         default = "false"
-            allAttributeValues[attr.id] = AttributeNameDefault(attr.name, default, t)
-
-    instances = defaultdict(dict)
-    for instance in model.instanceModels:
-        instance_name_id = InstanceNameID(instance.name, instance.id)
-
-        for obj in instance.objects:
-            # Get the numbered object name.
-            objectName = incrementObjectName(
-                allClassIDs[obj.classId], obj.classId, instances, instance_name_id
+            # Item 10: lowerBound == 0 marks an optional attribute
+            is_optional = attr.lowerBound == 0
+            all_attribute_defs[attr.id] = AttributeNameDefault(
+                attr.name, default, cpp_type, is_optional
             )
 
-            # For every attribute of every component in an instance model object,
-            # replace the attribute ID with the attribute name, and keep the value.
-            instances[instance_name_id][ObjectNameID(objectName, obj.classId)] = {
-                allAttributeValues[k]: v for k, v in obj.attributeValues.items()
-            }
+    # Item 4: Parse metamodel relations fully
+    parent_map: dict[str, list[str]] = defaultdict(list)
+    compositions: list[MetaModelRelation] = []
+    references: list[MetaModelRelation] = []
+    for rel in model.metaModel.relations:
+        match rel.kind.upper():
+            case "INHERITANCE":
+                # In IML metamodels, source is the subclass and target is the superclass
+                parent_map[rel.source].append(rel.target)
+            case "COMPOSITION":
+                compositions.append(rel)
+            case "REFERENCE":
+                references.append(rel)
 
-    for (
-        instance_model_name,
-        instance_model_id,
-    ), instance_model_info in instances.items():
-        # Set the path of the Arduino C++ file and create its parent diretory.
+    controller_class_id = class_id_by_name.get("Controller")
+
+    # Item 5: Merge metamodel protocols with built-in system protocols
+    protocols_by_id: dict[str, MetaModelProtocol] = dict(BUILTIN_PROTOCOLS)
+    for proto in model.metaModel.protocols:
+        protocols_by_id[proto.id] = proto
+
+    enums_by_name: dict[str, list[str]] = {
+        e.name: e.literals for e in model.metaModel.enumerations
+    }
+
+    for instance in model.instanceModels:
+        instance_model_name = instance.name
         robot_file = generated_dir / instance_model_name / f"{instance_model_name}.ino"
         robot_file.parent.mkdir(parents=True, exist_ok=True)
 
-        render_data = {"InstanceModelName": instance_model_name, "States": []}
-        for (object_name, object_id), v1 in instance_model_info.items():
-            # This enables or disables sections of the code related to
-            # present or missing components.
-            render_data[object_name] = True
-            for cls in classes_with_subclasses:
-                if cls in object_name and not object_name.startswith(cls):
-                    render_data[
-                        incrementObjectName(
-                            cls,
-                            object_id,
-                            instances,
-                            (instance_model_name, instance_model_id),
+        # Group objects by class name in declaration order, tracking both numbered name and raw object
+        objects_by_id: dict[str, InstanceModelObject] = {
+            obj.id: obj for obj in instance.objects
+        }
+        class_counts: dict[str, int] = defaultdict(int)
+        object_numbered_name: dict[str, str] = {}
+        object_index: dict[str, int] = {}
+
+        for obj in instance.objects:
+            cls_name = class_map[obj.classId].name
+            idx = class_counts[cls_name]
+            class_counts[cls_name] += 1
+            object_numbered_name[obj.id] = f"{cls_name}{idx}"
+            object_index[obj.id] = idx
+
+        # Helper to format attribute values cleanly for C++
+        def format_cpp_val(attr_def: AttributeNameDefault, raw_val: str) -> str:
+            val = raw_val if raw_val != "" else attr_def.default
+            if attr_def.type == "const char*":
+                return f'"{val}"'
+            return val
+
+        # Build list-based component collections (Items 9, 10, 11, 12, 13, 16)
+        robots = []
+        controllers = []
+        distance_sensors = []
+        distance_thresholds = []
+        line_trackers = []
+        line_channels = []
+        buttons = []
+        status_leds = []
+        motors = []
+        motor_drivers = []
+
+        controller_obj: InstanceModelObject | None = None
+        controller_var_substitutions: dict[str, str] = {}
+
+        for obj in instance.objects:
+            cls_name = class_map[obj.classId].name
+            num_name = object_numbered_name[obj.id]
+            idx = object_index[obj.id]
+            ancestors = get_ancestors(obj.classId, parent_map)
+            is_controller = (
+                controller_class_id is not None and controller_class_id in ancestors
+            )
+
+            # Resolve all inherited + own attributes with defaults (Item 10)
+            inherited_attrs = collect_inherited_attributes(
+                obj.classId, class_map, parent_map
+            )
+            attr_entries = []
+            attr_dict = {}
+            for attr in inherited_attrs:
+                attr_def = all_attribute_defs[attr.id]
+                has_explicit_val = (
+                    attr.id in obj.attributeValues
+                    and obj.attributeValues[attr.id] != ""
+                )
+                # Item 10: Skip optional attributes (lowerBound == 0) if unset and no default
+                if attr_def.optional and not has_explicit_val and attr.defaultValue == "":
+                    continue
+
+                raw_val = obj.attributeValues.get(attr.id, attr.defaultValue)
+                cpp_val = format_cpp_val(attr_def, raw_val)
+                const_prefix = (
+                    f"CONTROLLER_{idx}" if is_controller else to_snake_upper(num_name)
+                )
+                const_name = f"{const_prefix}_{to_snake_upper(attr_def.name)}"
+
+                attr_entries.append(
+                    {
+                        "Name": attr_def.name,
+                        "ConstName": const_name,
+                        "Type": attr_def.type,
+                        "Value": cpp_val,
+                        "RawValue": raw_val if raw_val != "" else attr_def.default,
+                    }
+                )
+                attr_dict[attr_def.name] = {
+                    "ConstName": const_name,
+                    "Type": attr_def.type,
+                    "Value": cpp_val,
+                    "RawValue": raw_val if raw_val != "" else attr_def.default,
+                }
+
+            # Item 3: Identify Controller via metamodel INHERITANCE relations instead of string slicing
+            if is_controller:
+                controller_obj = obj
+                for entry in attr_entries:
+                    controller_var_substitutions[entry["Name"]] = entry["ConstName"]
+                controllers.append(
+                    {
+                        "Index": idx,
+                        "Name": num_name,
+                        "ClassName": cls_name,
+                        "Attributes": attr_entries,
+                    }
+                )
+            elif cls_name == "Robot":
+                robots.append({"Index": idx, "Name": num_name, **attr_dict})
+            elif cls_name == "DistanceSensor":
+                distance_sensors.append(
+                    {
+                        "Index": idx,
+                        "Name": num_name,
+                        "FuncPrefix": to_snake_lower(num_name),
+                        **attr_dict,
+                    }
+                )
+            elif cls_name == "DistanceThreshold":
+                distance_thresholds.append({"Index": idx, "Name": num_name, **attr_dict})
+            elif cls_name == "LineTracker":
+                line_trackers.append(
+                    {
+                        "Index": idx,
+                        "Name": num_name,
+                        "FuncPrefix": to_snake_lower(num_name),
+                        **attr_dict,
+                    }
+                )
+            elif cls_name == "LineChannel":
+                line_channels.append({"Index": idx, "Name": num_name, **attr_dict})
+            elif cls_name == "Button":
+                buttons.append(
+                    {
+                        "Index": idx,
+                        "Name": num_name,
+                        "FuncPrefix": to_snake_lower(num_name),
+                        **attr_dict,
+                    }
+                )
+            elif cls_name == "StatusLED":
+                # Item 10: Provide explicit HasBlinkInterval flag instead of truthy value check
+                has_blink = "blinkIntervalMs" in attr_dict
+                status_leds.append(
+                    {
+                        "Index": idx,
+                        "Name": num_name,
+                        "FuncPrefix": to_snake_lower(num_name),
+                        "HasBlinkInterval": has_blink,
+                        **attr_dict,
+                    }
+                )
+            elif cls_name == "Motor":
+                # Item 17 resilience: support both pwnPin (current IML) and pwmPin (renamed)
+                pwm_attr = attr_dict.get("pwmPin") or attr_dict.get("pwnPin")
+                motors.append(
+                    {
+                        "Index": idx,
+                        "Name": num_name,
+                        "FuncPrefix": to_snake_lower(num_name),
+                        "pwmPin": pwm_attr,
+                        **attr_dict,
+                    }
+                )
+            elif cls_name == "MotorDriver":
+                motor_drivers.append(
+                    {
+                        "Index": idx,
+                        "Name": num_name,
+                        "FuncPrefix": to_snake_lower(num_name),
+                        **attr_dict,
+                    }
+                )
+
+        # Item 6 & 7: Build per-controller port table, Events, and Calls from connectors & protocols
+        port_table = []
+        events = []
+        calls = []
+        fire_params_map: dict[str, str] = {}  # param_name -> cpp_type (preserves insertion order)
+
+        # Map each (object_id, port_id) to connected (other_object_id, other_port_id)
+        port_connections: dict[tuple[str, str], list[tuple[str, str]]] = defaultdict(list)
+        for conn in instance.connectors:
+            port_connections[(conn.sourceObjectId, conn.sourcePortId)].append(
+                (conn.targetObjectId, conn.targetPortId)
+            )
+            port_connections[(conn.targetObjectId, conn.targetPortId)].append(
+                (conn.sourceObjectId, conn.sourcePortId)
+            )
+
+        if controller_obj is not None:
+            ctrl_ports = collect_inherited_ports(
+                controller_obj.classId, class_map, parent_map
+            )
+            for port in ctrl_ports:
+                proto = protocols_by_id.get(port.protocolId)
+                if proto is None:
+                    continue
+
+                connected_endpoints = port_connections.get(
+                    (controller_obj.id, port.id), []
+                )
+                connected_components = [
+                    {
+                        "ObjectId": target_obj_id,
+                        "ObjectName": object_numbered_name[target_obj_id],
+                        "ClassName": class_map[objects_by_id[target_obj_id].classId].name,
+                        "Index": object_index[target_obj_id],
+                        "FuncPrefix": to_snake_lower(object_numbered_name[target_obj_id]),
+                    }
+                    for target_obj_id, _ in connected_endpoints
+                    if target_obj_id in objects_by_id
+                ]
+
+                port_signals = []
+                for sig in proto.signals:
+                    # Conjugation rule:
+                    # non-conjugated: in = controller receives, out = controller sends
+                    # conjugated: out = controller receives, in = controller sends
+                    if port.conjugated:
+                        role = "receive" if sig.direction == "out" else "send"
+                    else:
+                        role = "receive" if sig.direction == "in" else "send"
+
+                    sig_params = [
+                        {
+                            "Name": p.name,
+                            "Type": map_cpp_type(p.type),
+                            "ImlType": p.type,
+                        }
+                        for p in sig.parameters
+                    ]
+                    param_decl = ", ".join(
+                        f"{p['Type']} {p['Name']}" for p in sig_params
+                    )
+                    param_names = [p["Name"] for p in sig_params]
+
+                    sig_entry = {
+                        "PortName": port.name,
+                        "SignalName": sig.name,
+                        "Trigger": f"{port.name}.{sig.name}",
+                        "Role": role,
+                        "Parameters": sig_params,
+                        "ParamDecl": param_decl,
+                        "ParamNames": param_names,
+                        "HasParams": len(sig_params) > 0,
+                    }
+                    port_signals.append(sig_entry)
+
+                    if role == "receive":
+                        # Register union of incoming event parameters for fire() signature (Item 14)
+                        for p in sig_params:
+                            if p["Name"] not in fire_params_map:
+                                fire_params_map[p["Name"]] = p["Type"]
+
+                        # Built-in timer timeout is polled unconditionally in loop() (Item 1 / 15)
+                        if port.protocolId == "sys-timing":
+                            events.append(
+                                {
+                                    "Trigger": f"{port.name}.{sig.name}",
+                                    "PortName": port.name,
+                                    "SignalName": sig.name,
+                                    "IsTimer": True,
+                                    "Parameters": sig_params,
+                                }
+                            )
+                        else:
+                            for comp in connected_components:
+                                events.append(
+                                    {
+                                        "Trigger": f"{port.name}.{sig.name}",
+                                        "PortName": port.name,
+                                        "SignalName": sig.name,
+                                        "IsTimer": False,
+                                        "Component": comp,
+                                        "ComponentClass": comp["ClassName"],
+                                        f"Is{comp['ClassName']}": True,
+                                        "Parameters": sig_params,
+                                    }
+                                )
+                    else:
+                        # Outgoing signal from controller -> method call on Port struct
+                        calls.append(
+                            {
+                                "PortName": port.name,
+                                "MethodName": sig.name,
+                                "Parameters": sig_params,
+                                "ParamDecl": param_decl,
+                                "ParamNames": param_names,
+                                "ConnectedComponents": connected_components,
+                            }
                         )
-                    ] = True
 
-            # Compile the regex pattern in advance.
-            # Adapted From:
-            # Answer: https://stackoverflow.com/a/1176023
-            pattern = re.compile(
-                r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Za-z])(?=\d)|(?<=\d)(?=[A-Za-z])"
-            )
-
-            # Create a dictionary of component names and their variable counterparts in the Arduino C++ code.
-            componentTemplateName = {}
-            for k2, v2 in v1.items():
-                componentTemplateName[k2.name] = removeSubclassName(
-                    f"{pattern.sub('_', object_name)}_{pattern.sub('_', k2.name)}"
-                ).upper()
-
-                # Combine the name of the component with a capitalized
-                # version of the attribute name, and set its value
-                # to the attribute value.
-                name = removeSubclassName(
-                    object_name + k2.name[0].upper() + k2.name[1:]
+                port_table.append(
+                    {
+                        "PortId": port.id,
+                        "PortName": port.name,
+                        "ProtocolId": port.protocolId,
+                        "ProtocolName": proto.name,
+                        "Conjugated": port.conjugated,
+                        "ConnectedComponents": connected_components,
+                        "IsConnected": len(connected_components) > 0,
+                        "Signals": port_signals,
+                    }
                 )
 
-                # Wrap strings / character arrays in quotes.
-                render_data[name] = f'"{v2}"' if k2.type == "char*" else v2
+        # Build fire() parameter list and argument mappings for each event (Item 14)
+        fire_params = [
+            {"Name": pname, "Type": ptype}
+            for pname, ptype in fire_params_map.items()
+        ]
+        fire_param_decl = "".join(
+            f", {p['Type']} {p['Name']}" for p in fire_params
+        )
+        fire_zero_args = "".join(", 0" for _ in fire_params)
 
-                # Add the component type as well.
-                render_data[f"{name}_type"] = k2.type
+        for ev in events:
+            ev_param_names = {p["Name"] for p in ev["Parameters"]}
+            comp_prefix = ev["Component"]["FuncPrefix"] if not ev["IsTimer"] else ""
+            call_args = []
+            for fp in fire_params:
+                if fp["Name"] in ev_param_names:
+                    # e.g., cm -> cm, line_left / line_center / line_right for LineTracker
+                    if ev.get("ComponentClass") == "LineTracker":
+                        call_args.append(f"{comp_prefix}_{fp['Name']}")
+                    else:
+                        call_args.append(fp["Name"])
+                else:
+                    call_args.append("0")
+            ev["FireArgs"] = "".join(f", {arg}" for arg in call_args)
 
-            # Sort the component template names so that components
-            # with other component names aren't mangled, such as `pin`
-            # and `pinMode`.
-            componentTemplateName = dict(
-                sorted(
-                    componentTemplateName.items(),
-                    key=lambda item: len(item[0]),
-                    reverse=True,
-                )
-            )
+        # Item 13: Port method metadata from protocol signals (LedProtocol & MotorProtocol)
+        led_signals = []
+        motor_signals = []
+        for p_entry in port_table:
+            if p_entry["ProtocolName"] == "LedProtocol":
+                led_signals = [
+                    s for s in p_entry["Signals"] if s["Role"] == "send"
+                ]
+            elif p_entry["ProtocolName"] == "MotorProtocol":
+                motor_signals = [
+                    s for s in p_entry["Signals"] if s["Role"] == "send"
+                ]
 
-            # If the object is in the list of metamodel behaviours,
-            # add its states and transitions to the data to be written
-            # to the mustache template.
-            if object_id in model.metaModel.behaviours:
-                behaviours = model.metaModel.behaviours[object_id]
+        # Item 13: Derive motor sides from Side enum or configured motor instances
+        motor_sides = list(enums_by_name.get("Side", []))
+        if not motor_sides:
+            motor_sides = [m["side"]["RawValue"] for m in motors if "side" in m]
 
-                # TODO: Switch all the mustache checks to this format.
-                states = {state.id: state for state in behaviours.states}
-                transitions = defaultdict(list)
-                for transition in behaviours.transitions:
-                    transition_data = {}
-                    for k3, v3 in msgspec.structs.asdict(transition).items():
-                        # If the transition item is a target, replace the target
-                        # id with the state being transitioned to.
-                        d = states[v3].name if k3 == "target" else v3
+        # Item 8: Word-boundary regex substitution for state machine actions/guards
+        sorted_subs = sorted(
+            controller_var_substitutions.items(),
+            key=lambda item: len(item[0]),
+            reverse=True,
+        )
+        compiled_subs = [
+            (re.compile(rf"\b{re.escape(k)}\b"), v) for k, v in sorted_subs
+        ]
 
-                        # Replace model variable names with template variable names
-                        # in triggers, guards, and effects.
+        def substitute_vars(expr: str) -> str:
+            result = expr
+            for rx, replacement in compiled_subs:
+                result = rx.sub(replacement, result)
+            return result
+
+        states_render = []
+        initial_state_data = {}
+
+        if controller_obj is not None:
+            # Find behaviour attached to the controller class (or ancestor)
+            behaviour = None
+            for cid in [controller_obj.classId] + parent_map.get(
+                controller_obj.classId, []
+            ):
+                if cid in model.metaModel.behaviours:
+                    behaviour = model.metaModel.behaviours[cid]
+                    break
+
+            if behaviour is not None:
+                states_by_id = {st.id: st for st in behaviour.states}
+                transitions_by_source = defaultdict(list)
+
+                for tr in behaviour.transitions:
+                    tr_data = {}
+                    for k3, v3 in msgspec.structs.asdict(tr).items():
+                        d = states_by_id[v3].name if k3 == "target" else v3
                         if k3 in ("trigger", "guard", "effect"):
-                            for k4, v4 in componentTemplateName.items():
-                                d = d.replace(k4, v4)
+                            d = substitute_vars(d)
+                        tr_data["Transition" + k3[0].upper() + k3[1:]] = d
+                    transitions_by_source[tr.source].append(tr_data)
 
-                        # Capitalize the transition name and prefix with "Transition".
-                        transition_data["Transition" + k3[0].upper() + k3[1:]] = d
+                for st in behaviour.states:
+                    st_data = {"Transitions": transitions_by_source[st.id]}
+                    for k3, v3 in msgspec.structs.asdict(st).items():
+                        d = substitute_vars(v3) if k3 in ("entry", "exit") else v3
+                        st_data["State" + k3[0].upper() + k3[1:]] = d
+                    states_render.append(st_data)
 
-                    transitions[transition.source].append(transition_data)
+                    if st.kind == "initial":
+                        initial_state_data = {
+                            f"Initial{k}": v for k, v in st_data.items()
+                        }
 
-                for state in behaviours.states:
-                    # Add the transitions associated with the current state to the list of state transitions
-                    # in the template data.
-                    state_data = {"Transitions": transitions[state.id]}
+        render_data = {
+            "InstanceModelName": instance_model_name,
+            # Component lists (Items 9, 11, 12, 16)
+            "Robots": robots,
+            "HasRobots": len(robots) > 0,
+            "Controllers": controllers,
+            "HasControllers": len(controllers) > 0,
+            "DistanceSensors": distance_sensors,
+            "HasDistanceSensors": len(distance_sensors) > 0,
+            "DistanceThresholds": distance_thresholds,
+            "HasDistanceThresholds": len(distance_thresholds) > 0,
+            "LineTrackers": line_trackers,
+            "HasLineTrackers": len(line_trackers) > 0,
+            "LineChannels": line_channels,
+            "HasLineChannels": len(line_channels) > 0,
+            "Buttons": buttons,
+            "HasButtons": len(buttons) > 0,
+            "StatusLEDs": status_leds,
+            "HasStatusLEDs": len(status_leds) > 0,
+            "Motors": motors,
+            "HasMotors": len(motors) > 0,
+            "MotorDrivers": motor_drivers,
+            "HasMotorDrivers": len(motor_drivers) > 0,
+            # Port, Event, Call & Behaviour metadata (Items 6, 7, 13, 14, 15)
+            "Ports": port_table,
+            "Events": events,
+            "Calls": calls,
+            "LedSignals": led_signals,
+            "MotorSignals": motor_signals,
+            "MotorSides": motor_sides,
+            "FireParams": fire_params,
+            "FireParamDecl": fire_param_decl,
+            "FireZeroArgs": fire_zero_args,
+            "States": states_render,
+            **initial_state_data,
+        }
 
-                    for k3, v3 in msgspec.structs.asdict(state).items():
-                        d = v3
-
-                        # Replace model variable names with template variable names
-                        # in entry and exit actions.
-                        if k3 in ("entry", "exit"):
-                            for k4, v4 in componentTemplateName.items():
-                                d = d.replace(k4, v4)
-
-                        # Capitalize the state name and prefix with "State".
-                        state_data["State" + k3[0].upper() + k3[1:]] = d
-
-                    render_data["States"].append(state_data)
-
-                    # If the initial state, prefix with "Initial" and add as-is to the template data.
-                    if state.kind == "initial":
-                        render_data |= {f"Initial{k}": v for k, v in state_data.items()}
-
-        # Open a temporary file and the Arduino C++ in write mode
-        # and the mustache template in read mode,
         with (
             tempfile.NamedTemporaryFile("w+") as tf,
             robot_file.open("w+") as rf,
             mustache_template.open() as f,
         ):
-            # Write the template data to the template.
             render_text = render(f, render_data)
 
             system = platform.system()
             if system in ("Windows", "Linux"):
-                # Write the rendered template file to the temporary file.
                 tf.write(render_text)
                 tf.flush()
 
-                # Format the temporary file and write it to the Arduino C++ file.
                 if system == "Windows":
                     call(
                         [vendor_dir / "clang-format-windows-x64.exe", tf.name],
@@ -497,11 +808,9 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
                 else:
                     call(["chmod", "+x", vendor_dir / "clang-format-linux-x64"])
                     call([vendor_dir / "clang-format-linux-x64", tf.name], stdout=rf)
-
             else:
                 rf.write(render_text)
 
 
-# If running as a script, use the entrypoint.
 if __name__ == "__main__":
     main()
