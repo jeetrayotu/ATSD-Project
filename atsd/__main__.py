@@ -23,8 +23,8 @@ CPP_TYPE_MAP = {
     "INT": "int",
     "DOUBLE": "double",
     "FLOAT": "float",
-    "STRING": "const char*",
-    "ENUM": "const char*",
+    "STRING": "char*",
+    "ENUM": "char*",
     "BOOLEAN": "bool",
 }
 
@@ -375,7 +375,7 @@ def generate(model: Path):  # pyright: ignore [reportRedeclaration]
         # Helper to format attribute values cleanly for C++
         def format_cpp_val(attr_def: AttributeNameDefault, raw_val: str) -> str:
             val = raw_val if raw_val != "" else attr_def.default
-            if attr_def.type == "const char*":
+            if attr_def.type in ("char*", "const char*"):
                 return f'"{val}"'
             return val
 
