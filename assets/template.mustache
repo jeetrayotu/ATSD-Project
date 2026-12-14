@@ -558,8 +558,9 @@ void loop() {
     status_led_0_update();
     {{/StatusLED0}}
 
-    if (behaviour.timer.expired()) {
-        behaviour.timer.cancel();
+    if (behaviour.timer.active &&
+        (long)(millis() - behaviour.timer.deadline) >= 0) {
+        behaviour.timer.active = false;  // disarm before firing so enter() can re-arm
         behaviour.fire("timer.timeout", 0, 0, 0, 0);
     }
 }
