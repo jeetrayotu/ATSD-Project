@@ -1543,6 +1543,16 @@
             "sourceHandle": "right",
             "targetHandle": "right",
             "labelT": 0.35
+          },
+          {
+            "id": "uVzs9xkY",
+            "source": "ouppeqTM",
+            "target": "LTh3dKQL",
+            "trigger": "button.pressed",
+            "guard": "",
+            "effect": "",
+            "sourceHandle": "left",
+            "targetHandle": "bottom"
           }
         ]
       }
